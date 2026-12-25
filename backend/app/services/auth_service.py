@@ -10,6 +10,7 @@ from app.core.errors import UnauthorizedError, ValidationError, ForbiddenError, 
 from app.core.logging import logger
 from app.models.models import User, RefreshToken, Workspace, WorkspaceMember, AuditLog
 from app.schemas.auth import GoogleAuthResponse, UserResponse
+from app.services.workspace_service import get_primary_membership
 
 def get_user_providers(user: User) -> List[str]:
     providers = []
@@ -25,12 +26,7 @@ def hash_user_id(user_id: str) -> str:
 class AuthService:
     @staticmethod
     async def get_user_primary_workspace(db: AsyncSession, user_id: str) -> Tuple[Optional[str], str]:
-        m_res = await db.execute(
-            select(WorkspaceMember)
-            .where(WorkspaceMember.user_id == user_id)
-            .order_by(WorkspaceMember.id.asc())
-        )
-        member = m_res.scalar_one_or_none()
+        member = await get_primary_membership(db, user_id)
         workspace_id = member.workspace_id if member else None
         role = member.role if member else "viewer"
         return workspace_id, role

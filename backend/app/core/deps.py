@@ -6,6 +6,7 @@ from app.core.database import get_db
 from app.core.security import decode_access_token, verify_csrf_token
 from app.core.errors import UnauthorizedError, ForbiddenError, NotFoundError
 from app.models.models import User, Workspace, WorkspaceMember, Dataset
+from app.services.workspace_service import get_primary_membership, get_workspace_membership
 
 ROLE_HIERARCHY = {
     "owner": 4,
@@ -94,28 +95,16 @@ def require_workspace_role(min_role: str = "viewer") -> Callable:
             workspace_id = str(dataset.workspace_id)
 
         if not workspace_id:
-            # Fallback: check user's default workspace
-            m_res = await db.execute(
-                select(WorkspaceMember)
-                .where(WorkspaceMember.user_id == current_user.id)
-                .order_by(WorkspaceMember.id.asc())
-            )
-            member = m_res.scalar_one_or_none()
+            # Fallback: use the user's primary workspace when none was requested
+            member = await get_primary_membership(db, current_user.id)
             if not member:
                 raise NotFoundError("Workspace")
             workspace_id = str(member.workspace_id)
-
-        # Check membership
-        stmt = select(WorkspaceMember).where(
-            WorkspaceMember.workspace_id == workspace_id,
-            WorkspaceMember.user_id == current_user.id
-        )
-        res = await db.execute(stmt)
-        member = res.scalar_one_or_none()
-
-        if not member:
-            # Return 404 (not 403) to avoid leaking existence across tenants
-            raise NotFoundError("Workspace")
+        else:
+            member = await get_workspace_membership(db, current_user.id, workspace_id)
+            if not member:
+                # Return 404 (not 403) to avoid leaking existence across tenants
+                raise NotFoundError("Workspace")
 
         user_level = ROLE_HIERARCHY.get(member.role, 0)
         if user_level < min_level:

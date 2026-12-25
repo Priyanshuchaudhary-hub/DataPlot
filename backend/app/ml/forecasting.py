@@ -5,6 +5,46 @@ import numpy as np
 from app.schemas.ml import ForecastPoint, ModelEvaluation, ForecastResult
 from app.core.errors import ValidationError
 
+_HOLT_ALPHAS = [i / 10 for i in range(1, 10)]
+_HOLT_BETAS = [i / 20 for i in range(0, 11)]
+
+
+def _run_holt(values: np.ndarray, alpha: float, beta: float):
+    """Holt's linear trend (ETS(A,A,N)) one-step-ahead pass over the series."""
+    level = float(values[0])
+    trend = float(values[1] - values[0]) if len(values) > 1 else 0.0
+    preds = np.empty(max(len(values) - 1, 0))
+    for i in range(1, len(values)):
+        forecast = level + trend
+        preds[i - 1] = forecast
+        error = float(values[i]) - forecast
+        level = forecast + alpha * error
+        trend = trend + beta * error
+    return preds, level, trend
+
+
+def fit_holt_linear(values):
+    """Fits Holt's linear trend by grid-searching smoothing parameters on SSE."""
+    series = np.asarray(values, dtype=float)
+    best_sse = None
+    best_level = float(series[0]) if len(series) else 0.0
+    best_trend = 0.0
+    for alpha in _HOLT_ALPHAS:
+        for beta in _HOLT_BETAS:
+            preds, level, trend = _run_holt(series, alpha, beta)
+            sse = float(np.sum((series[1:] - preds) ** 2)) if len(preds) else 0.0
+            if best_sse is None or sse < best_sse:
+                best_sse = sse
+                best_level = level
+                best_trend = trend
+    return best_level, best_trend
+
+
+def forecast_holt_linear(values, steps: int) -> np.ndarray:
+    level, trend = fit_holt_linear(values)
+    return np.array([level + h * trend for h in range(1, steps + 1)], dtype=float)
+
+
 def run_forecast_pipeline(
     df: pd.DataFrame,
     date_column: str,
@@ -79,12 +119,10 @@ def run_forecast_pipeline(
     ma_mape = float(np.mean(np.abs((test_series - ma_pred) / np.where(test_series != 0, test_series, 1e-6)))) * 100
     model_evals.append(ModelEvaluation(model_name="Moving Average Baseline", mae=round(ma_mae, 2), rmse=round(ma_rmse, 2), mape=round(ma_mape, 2)))
 
-    # 3. Candidate: Exponential Smoothing (statsmodels)
+    # 3. Candidate: Exponential Smoothing (Holt's linear trend)
     ets_pred = None
     try:
-        from statsmodels.tsa.holtwinters import ExponentialSmoothing
-        ets_model = ExponentialSmoothing(train_series, trend="add", seasonal=None, initialization_method="estimated").fit()
-        ets_pred = ets_model.forecast(test_size)
+        ets_pred = forecast_holt_linear(train_series, test_size)
         ets_mae = float(np.mean(np.abs(test_series - ets_pred)))
         ets_rmse = float(np.sqrt(np.mean((test_series - ets_pred) ** 2)))
         ets_mape = float(np.mean(np.abs((test_series - ets_pred) / np.where(test_series != 0, test_series, 1e-6)))) * 100
@@ -105,8 +143,7 @@ def run_forecast_pipeline(
     forecast_values = []
     if best_eval.model_name == "Exponential Smoothing (ETS)":
         try:
-            full_fit = ExponentialSmoothing(series, trend="add", seasonal=None, initialization_method="estimated").fit()
-            forecast_values = full_fit.forecast(horizon).tolist()
+            forecast_values = forecast_holt_linear(series, horizon).tolist()
         except Exception:
             forecast_values = np.full(horizon, series[-1]).tolist()
     elif best_eval.model_name == "Moving Average Baseline":

@@ -50,7 +50,11 @@ export default function WorkspacesPage() {
 
     try {
       await apiRequest(`/workspaces/${wsId}`, { method: "DELETE" });
-      await refetchWorkspaces();
+      const remaining = await refetchWorkspaces();
+      const list = Array.isArray(remaining) ? remaining : [];
+      if (wsId === activeWorkspaceId && list.length > 0) {
+        setActiveWorkspaceId(list[0].id);
+      }
     } catch (err: any) {
       alert(err.message || "Failed to delete workspace");
     }

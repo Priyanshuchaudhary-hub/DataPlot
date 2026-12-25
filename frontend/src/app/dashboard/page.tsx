@@ -30,6 +30,7 @@ export default function DashboardOverviewPage() {
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentDate, setCurrentDate] = useState("");
 
   const activeWs = workspaces.find((w) => w.id === activeWorkspaceId);
 
@@ -53,12 +54,18 @@ export default function DashboardOverviewPage() {
     loadData();
   }, [activeWorkspaceId]);
 
-  const currentDate = new Intl.DateTimeFormat("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date());
+  // Format "today" on the client only so the server-rendered markup never
+  // disagrees with the browser's timezone/locale during hydration.
+  useEffect(() => {
+    setCurrentDate(
+      new Intl.DateTimeFormat("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      }).format(new Date())
+    );
+  }, []);
 
   const totalRows = datasets.reduce((acc, d) => acc + (d.row_count || 0), 0);
 
@@ -70,7 +77,7 @@ export default function DashboardOverviewPage() {
           <div className="relative z-10 space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F3EEFF] text-[#6438C8] text-xs font-semibold">
               <Calendar className="h-3.5 w-3.5" />
-              <span>{currentDate}</span>
+              <span className="min-h-[1rem] inline-block">{currentDate}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1E1B2E] tracking-tight">
               Welcome back, {user?.name?.split(" ")[0] || "Analyst"}

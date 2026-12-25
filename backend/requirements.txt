@@ -1,36 +1,27 @@
 fastapi>=0.111.0
-uvicorn[standard]>=0.30.0
+uvicorn>=0.30.0
 pydantic>=2.7.0
 pydantic-settings>=2.2.0
 email-validator>=2.1.0
+httpx>=0.27.0
 
-# Database & ORM (PostgreSQL via psycopg3)
+# Database & ORM (PostgreSQL via psycopg3, SQLite for local dev/preview)
 SQLAlchemy[asyncio]>=2.0.30
 psycopg[binary]>=3.1.19
+aiosqlite>=0.20.0
 
 # Security & Auth
 argon2-cffi>=23.1.0
 PyJWT[crypto]>=2.8.0
 python-multipart>=0.0.9
-firebase-admin>=6.5.0
 
 # Data Engine & Analytics
+# Parquet artifacts are written/read through DuckDB, so PyArrow is not required.
 pandas>=2.2.2
 numpy>=1.26.4
-pyarrow>=16.0.0
 openpyxl>=3.1.2
 duckdb>=1.0.0
 sqlglot>=25.0.0
-
-# Machine Learning
-scikit-learn>=1.5.0
-statsmodels>=0.14.2
-
-# Object Storage (S3/MinIO)
-boto3>=1.34.0
-
-# LLM Providers
-google-generativeai>=0.7.0
 
 # Reports
 reportlab>=4.2.0

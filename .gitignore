@@ -24,8 +24,8 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -71,3 +71,5 @@ playwright-report/
 test-results/
 coverage/
 *.pdf
+.vercel/
+_uv/

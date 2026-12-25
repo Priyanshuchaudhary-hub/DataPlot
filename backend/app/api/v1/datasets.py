@@ -9,6 +9,7 @@ from app.core.database import get_db
 from app.core.deps import get_current_user, require_workspace_role
 from app.core.errors import NotFoundError, ValidationError
 from app.data_engine.storage import get_storage
+from app.data_engine.parquet_io import dataframe_to_parquet_bytes, read_dataframe_from_parquet
 from app.data_engine.ingestion import validate_and_parse_file
 from app.data_engine.profiling import profile_dataframe
 from app.data_engine.cleaning import preview_cleaning, apply_cleaning_operations
@@ -46,7 +47,7 @@ async def upload_dataset(
 
     # 2. Save immutable v1 Parquet artifact
     parquet_storage_key = f"workspaces/{membership.workspace_id}/parquet/{dataset_id}_v1.parquet"
-    parquet_bytes = df.to_parquet(index=False)
+    parquet_bytes = dataframe_to_parquet_bytes(df)
     storage.save(parquet_storage_key, parquet_bytes)
 
     # 3. Compute statistical profile
@@ -223,7 +224,7 @@ async def preview_dataset(
         raise NotFoundError("Dataset version")
 
     # Read Parquet artifact
-    df = pd.read_parquet(v.parquet_path)
+    df = read_dataframe_from_parquet(v.parquet_path)
     total_rows = len(df)
     start_idx = (page - 1) * page_size
     end_idx = start_idx + page_size
@@ -295,7 +296,7 @@ async def clean_dataset(
     if not latest_v:
         raise NotFoundError("Dataset version")
 
-    df = pd.read_parquet(latest_v.parquet_path)
+    df = read_dataframe_from_parquet(latest_v.parquet_path)
 
     if req.mode == "preview":
         preview = preview_cleaning(df, req.operations)
@@ -308,7 +309,7 @@ async def clean_dataset(
 
     storage = get_storage()
     parquet_storage_key = f"workspaces/{membership.workspace_id}/parquet/{id}_v{new_version_num}.parquet"
-    parquet_bytes = cleaned_df.to_parquet(index=False)
+    parquet_bytes = dataframe_to_parquet_bytes(cleaned_df)
     storage.save(parquet_storage_key, parquet_bytes)
 
     new_profile = profile_dataframe(cleaned_df)

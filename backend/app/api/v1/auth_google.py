@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.core.identity import get_identity_verifier, IdentityVerifier
+from app.core.identity import get_identity_verifier, is_google_auth_available, IdentityVerifier
 from app.core.errors import NotFoundError, ValidationError, UnauthorizedError
 from app.core.rate_limit import rate_limit
 from app.core.security import generate_csrf_token
@@ -19,7 +19,7 @@ from app.api.v1.auth import set_auth_cookies
 router = APIRouter(prefix="/auth", tags=["auth-google"])
 
 def verify_google_auth_enabled():
-    if not settings.GOOGLE_AUTH_ENABLED:
+    if not is_google_auth_available():
         raise NotFoundError(resource="Endpoint", message="Google authentication is not enabled")
 
 def verify_request_origin(request: Request):

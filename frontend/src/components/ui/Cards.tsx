@@ -26,7 +26,7 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "bg-white rounded-2xl border border-[#E9E2FF] p-5.5 shadow-subtle hover:shadow-card transition-all duration-200 flex flex-col justify-between relative overflow-hidden group",
+        "bg-white rounded-2xl border border-[#E9E2FF] p-5 shadow-subtle hover:shadow-card transition-all duration-200 flex flex-col justify-between relative overflow-hidden group",
         highlight && "ring-1 ring-[#A58AF8]/30 border-[#A58AF8]",
         className
       )}
@@ -36,7 +36,7 @@ export function StatCard({
           <p className="text-xs font-semibold uppercase tracking-wider text-[#77718A]">{title}</p>
           <p className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1E1B2E]">{value}</p>
         </div>
-        <div className="h-11 w-11 rounded-xl bg-[#F3EEFF] text-[#8B6CE8] flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+        <div className="h-11 w-11 rounded-xl bg-[#F3EEFF] text-[#8B6CE8] flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
           {icon}
         </div>
       </div>

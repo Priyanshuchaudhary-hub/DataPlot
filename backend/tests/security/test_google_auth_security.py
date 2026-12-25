@@ -1,10 +1,19 @@
 import pytest
+import pytest_asyncio
 import time
 import json
 from httpx import AsyncClient, ASGITransport
 from app.main import app
 from app.core.config import settings
+from app.core.database import async_engine, Base
 from app.core.identity import FakeIdentityVerifier, set_identity_verifier
+
+@pytest_asyncio.fixture(autouse=True)
+async def ensure_database_schema():
+    # ASGITransport does not run the app lifespan, so create tables explicitly.
+    async with async_engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    yield
 
 @pytest.fixture
 def fake_verifier():

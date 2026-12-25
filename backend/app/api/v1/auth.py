@@ -13,6 +13,7 @@ from app.core.errors import AppError, UnauthorizedError, ValidationError
 from app.core.rate_limit import rate_limit
 from app.models.models import User, RefreshToken, Workspace, WorkspaceMember, AuditLog
 from app.core.identity import is_google_auth_available
+from app.services.auth_service import AuthService
 from app.schemas.common import ApiResponse
 from app.schemas.auth import (
     UserRegisterRequest, UserLoginRequest, UserResponse, MeResponse, CSRFResponse,
@@ -178,15 +179,8 @@ async def login(
     if not verify_password(req.password, user.password_hash):
         raise UnauthorizedError("Invalid email or password")
 
-    # Resolve primary workspace
-    m_res = await db.execute(
-        select(WorkspaceMember)
-        .where(WorkspaceMember.user_id == user.id)
-        .order_by(WorkspaceMember.id.asc())
-    )
-    member = m_res.scalar_one_or_none()
-    workspace_id = member.workspace_id if member else None
-    role = member.role if member else "viewer"
+    # Resolve primary workspace (users can belong to multiple workspaces)
+    workspace_id, role = await AuthService.get_user_primary_workspace(db, user.id)
 
     raw_refresh = generate_refresh_token()
     token_rec = RefreshToken(
@@ -273,15 +267,8 @@ async def refresh_tokens(
     )
     db.add(new_rec)
 
-    # Primary workspace
-    m_res = await db.execute(
-        select(WorkspaceMember)
-        .where(WorkspaceMember.user_id == user.id)
-        .order_by(WorkspaceMember.id.asc())
-    )
-    member = m_res.scalar_one_or_none()
-    workspace_id = member.workspace_id if member else None
-    role = member.role if member else "viewer"
+    # Primary workspace (users can belong to multiple workspaces)
+    workspace_id, role = await AuthService.get_user_primary_workspace(db, user.id)
 
     await db.commit()
 
@@ -330,14 +317,7 @@ async def get_me(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    m_res = await db.execute(
-        select(WorkspaceMember)
-        .where(WorkspaceMember.user_id == current_user.id)
-        .order_by(WorkspaceMember.id.asc())
-    )
-    member = m_res.scalar_one_or_none()
-    workspace_id = member.workspace_id if member else None
-    role = member.role if member else "viewer"
+    workspace_id, role = await AuthService.get_user_primary_workspace(db, current_user.id)
 
     providers = []
     if current_user.password_hash:
