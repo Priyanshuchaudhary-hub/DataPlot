@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuthProviders } from "@/hooks/useAuthProviders";
 import { apiRequest } from "@/services/api";
@@ -29,10 +28,12 @@ function sanitizeNextUrl(next: string | null): string {
   return "/dashboard";
 }
 
+function getNextParam(): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get("next");
+}
+
 export default function LoginPage() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const nextParam = searchParams.get("next");
   const { refetchUser } = useAuth();
   const providers = useAuthProviders();
 
@@ -49,6 +50,7 @@ export default function LoginPage() {
       const res = await handleRedirectAuthResult();
       if (res?.data) {
         await refetchUser();
+        const nextParam = getNextParam();
         const target = res.data.is_new_user
           ? sanitizeNextUrl(nextParam || "/datasets")
           : sanitizeNextUrl(nextParam);
@@ -58,7 +60,7 @@ export default function LoginPage() {
       }
     }
     checkRedirect();
-  }, [refetchUser, router, nextParam]);
+  }, [refetchUser]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,7 +73,7 @@ export default function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
       await refetchUser();
-      window.location.href = sanitizeNextUrl(nextParam);
+      window.location.href = sanitizeNextUrl(getNextParam());
     } catch (err: any) {
       setError(err.message || "Failed to sign in. Please verify your credentials.");
     } finally {
@@ -88,6 +90,7 @@ export default function LoginPage() {
       const result = await signInWithGoogle();
       if (result.data) {
         await refetchUser();
+        const nextParam = getNextParam();
         const target = result.data.is_new_user
           ? sanitizeNextUrl(nextParam || "/datasets")
           : sanitizeNextUrl(nextParam);
