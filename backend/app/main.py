@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from app.core.config import settings
 from app.core.logging import setup_logging, logger
 from app.core.errors import AppError
-from app.core.database import async_engine, Base
+from app.core.database import async_engine, Base, ensure_signing_secret
 from app.core.identity import validate_firebase_config
 from app.api.v1.auth import router as auth_router
 from app.api.v1.auth_google import router as auth_google_router
@@ -29,8 +29,16 @@ async def lifespan(app: FastAPI):
     # Eagerly validate Firebase settings at startup
     if settings.GOOGLE_AUTH_ENABLED:
         validate_firebase_config()
+    if settings.DATABASE_URL.startswith("sqlite"):
+        logger.warning(
+            "No DATABASE_URL configured; falling back to SQLite at %s. "
+            "Data on the serverless filesystem is ephemeral, so configure a "
+            "Postgres DATABASE_URL for durable storage.",
+            settings.DATABASE_URL,
+        )
     async with async_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    await ensure_signing_secret()
     logger.info("Database schema initialized.")
     yield
     logger.info("Shutting down DataPilot AI Backend...")

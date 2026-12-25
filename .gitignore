@@ -71,3 +71,5 @@ playwright-report/
 test-results/
 coverage/
 *.pdf
+.vercel/
+_uv/

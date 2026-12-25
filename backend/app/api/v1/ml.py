@@ -7,6 +7,7 @@ import pandas as pd
 from app.core.database import get_db
 from app.core.deps import get_current_user, require_workspace_role
 from app.core.errors import NotFoundError
+from app.data_engine.parquet_io import read_dataframe_from_parquet
 from app.ml.forecasting import run_forecast_pipeline
 from app.ml.anomaly import detect_anomalies
 from app.models.models import User, Dataset, DatasetVersion, WorkspaceMember, AuditLog, UsageEvent
@@ -36,7 +37,7 @@ async def forecast_timeseries(
     if not v:
         raise NotFoundError("Dataset version")
 
-    df = pd.read_parquet(v.parquet_path)
+    df = read_dataframe_from_parquet(v.parquet_path)
 
     result = run_forecast_pipeline(
         df=df,
@@ -88,7 +89,7 @@ async def analyze_anomalies(
     if not v:
         raise NotFoundError("Dataset version")
 
-    df = pd.read_parquet(v.parquet_path)
+    df = read_dataframe_from_parquet(v.parquet_path)
 
     result = detect_anomalies(
         df=df,

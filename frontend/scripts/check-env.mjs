@@ -36,8 +36,10 @@ loadEnvFile(path.resolve(__dirname, '../.env.local'));
 loadEnvFile(path.resolve(__dirname, '../.env'));
 loadEnvFile(path.resolve(__dirname, '../../.env'));
 
-const isProd = process.env.NODE_ENV === 'production' || process.argv.includes('--prod');
-const googleAuthEnabled = (process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED || 'true').toLowerCase() === 'true';
+const isProd = process.env.NODE_ENV === 'production' || process.argv.includes('--prod') || process.env.VERCEL_ENV === 'production';
+// Google sign-in is opt-in: it is only enabled when explicitly turned on AND the web
+// SDK keys are provided. Without them the app still works with email + password.
+const googleAuthEnabled = (process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED || 'false').toLowerCase() === 'true';
 
 const PLACEHOLDERS = ['replace', 'your_', 'xxx', 'changeme'];
 

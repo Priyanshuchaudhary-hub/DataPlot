@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from typing import Dict, Any, Optional
 import json
 import re
+import httpx
 from app.core.config import settings
 
 class LLMProvider(ABC):
@@ -96,12 +97,28 @@ class MockLLMProvider(LLMProvider):
         return f"Successfully retrieved {len(rows_sample)} records matching the criteria."
 
 class GeminiLLMProvider(LLMProvider):
+    """Calls the Gemini REST API directly (no google-generativeai SDK dependency)."""
+
     def __init__(self):
-        import google.generativeai as genai
         if not settings.LLM_API_KEY:
             raise ValueError("LLM_API_KEY must be configured for Gemini provider")
-        genai.configure(api_key=settings.LLM_API_KEY)
-        self.model = genai.GenerativeModel(settings.LLM_MODEL or "gemini-1.5-flash")
+        self.model_name = settings.LLM_MODEL or "gemini-1.5-flash"
+        self._client = httpx.Client(timeout=30.0)
+
+    def _generate(self, prompt: str) -> str:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model_name}:generateContent"
+        response = self._client.post(
+            url,
+            params={"key": settings.LLM_API_KEY},
+            json={"contents": [{"role": "user", "parts": [{"text": prompt}]}]},
+        )
+        response.raise_for_status()
+        data = response.json()
+        candidates = data.get("candidates") or []
+        if not candidates:
+            return ""
+        parts = (candidates[0].get("content") or {}).get("parts") or []
+        return "".join(part.get("text", "") for part in parts).strip()
 
     def generate_sql(self, schema_context: str, question: str) -> Dict[str, Any]:
         prompt = f"""You are a precise data analyst translating user questions into DuckDB SQL.
@@ -117,8 +134,7 @@ RULES:
 
 QUESTION: {question}
 """
-        response = self.model.generate_content(prompt)
-        text = response.text.strip()
+        text = self._generate(prompt)
         # Clean potential markdown fences
         text = re.sub(r"^```(?:json)?\s*", "", text)
         text = re.sub(r"\s*```$", "", text)
@@ -135,8 +151,7 @@ QUESTION: {question}
 {json.dumps(rows_sample[:5], default=str)}
 Do NOT hallucinate numbers not present in the data."""
         try:
-            res = self.model.generate_content(prompt)
-            return res.text.strip()
+            return self._generate(prompt) or "Retrieved query results successfully."
         except Exception:
             return "Retrieved query results successfully."
 

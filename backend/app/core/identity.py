@@ -1,5 +1,6 @@
 import os
 import time
+import asyncio
 import base64
 import json
 import hashlib
@@ -103,8 +104,9 @@ def validate_claims_common(claims: Dict[str, Any], require_fresh: bool = False, 
 def validate_firebase_config() -> bool:
     """
     Validates Firebase configuration settings eagerly at startup or on providers query.
-    In production, raises RuntimeError if invalid or if emulator is used.
-    In dev/test, returns False if invalid and logs warning.
+    Masks the security-sensitive emulator as a hard error in production.
+    Returns False (Google sign-in disabled) when the project is not configured so the
+    rest of the app keeps working with email + password auth.
     """
     if not settings.GOOGLE_AUTH_ENABLED:
         return False
@@ -115,121 +117,122 @@ def validate_firebase_config() -> bool:
         raise RuntimeError("FIREBASE_AUTH_EMULATOR_HOST is strictly forbidden in production")
 
     if not settings.FIREBASE_PROJECT_ID and not settings.FIREBASE_AUTH_EMULATOR_HOST:
-        if is_prod:
-            raise RuntimeError("FIREBASE_PROJECT_ID is required in production when GOOGLE_AUTH_ENABLED=true")
-        logger.warning("FIREBASE_PROJECT_ID is missing; Google auth is disabled in development")
+        logger.warning("FIREBASE_PROJECT_ID is not configured; Google sign-in is disabled")
         return False
-
-    if settings.FIREBASE_SERVICE_ACCOUNT_JSON_B64:
-        try:
-            raw = base64.b64decode(settings.FIREBASE_SERVICE_ACCOUNT_JSON_B64).decode("utf-8")
-            cred = json.loads(raw)
-            sa_proj = cred.get("project_id")
-            if sa_proj and settings.FIREBASE_PROJECT_ID and sa_proj != settings.FIREBASE_PROJECT_ID:
-                msg = f"Firebase service account project_id ({sa_proj}) != FIREBASE_PROJECT_ID ({settings.FIREBASE_PROJECT_ID})"
-                if is_prod:
-                    raise RuntimeError(msg)
-                logger.warning(msg)
-                return False
-        except Exception as e:
-            if is_prod:
-                raise RuntimeError(f"Invalid FIREBASE_SERVICE_ACCOUNT_JSON_B64: {e}")
-            logger.warning(f"Invalid FIREBASE_SERVICE_ACCOUNT_JSON_B64: {e}")
-            return False
 
     return True
 
 def is_google_auth_available() -> bool:
+    if not settings.GOOGLE_AUTH_ENABLED:
+        return False
+    # Unit/integration tests can inject a deterministic FakeIdentityVerifier.
+    if settings.APP_ENV != "production" and isinstance(_verifier_instance, FakeIdentityVerifier):
+        return True
     try:
-        return bool(settings.GOOGLE_AUTH_ENABLED and validate_firebase_config())
+        return bool(validate_firebase_config())
     except Exception:
         return False
 
+FIREBASE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
+
 class FirebaseIdentityVerifier(IdentityVerifier):
+    """
+    Verifies Firebase Auth ID tokens locally against Google's public JWKS endpoint.
+    This avoids the firebase-admin dependency (and its ~150MB Google client stack),
+    which kept the serverless function bundle above Vercel's size limit.
+    """
+
     def __init__(self):
-        self._initialized = False
+        self._jwks_client = None
+        self._jwks_url: Optional[str] = None
 
-    def _ensure_initialized(self):
-        if self._initialized:
-            return
+    def _get_jwks_url(self) -> str:
+        emulator_host = settings.FIREBASE_AUTH_EMULATOR_HOST
+        if emulator_host:
+            return f"http://{emulator_host}/securetoken@system.gserviceaccount.com"
+        return FIREBASE_JWKS_URL
 
-        import firebase_admin
-        from firebase_admin import credentials
+    def _get_signing_key(self, id_token: str):
+        from jwt import PyJWKClient
 
-        # If emulator host is configured, expose to environment
-        if settings.FIREBASE_AUTH_EMULATOR_HOST:
-            os.environ["FIREBASE_AUTH_EMULATOR_HOST"] = settings.FIREBASE_AUTH_EMULATOR_HOST
-            logger.info(f"Using Firebase Auth Emulator at {settings.FIREBASE_AUTH_EMULATOR_HOST}")
-
-        if not firebase_admin._apps:
-            cred = None
-            if settings.FIREBASE_SERVICE_ACCOUNT_JSON_B64:
-                try:
-                    raw_json = base64.b64decode(settings.FIREBASE_SERVICE_ACCOUNT_JSON_B64).decode("utf-8")
-                    cred_dict = json.loads(raw_json)
-                    cred = credentials.Certificate(cred_dict)
-                except Exception as e:
-                    logger.error(f"Failed to parse FIREBASE_SERVICE_ACCOUNT_JSON_B64: {e}")
-                    raise RuntimeError(f"Invalid FIREBASE_SERVICE_ACCOUNT_JSON_B64 configuration: {e}")
-            elif settings.GOOGLE_APPLICATION_CREDENTIALS and os.path.exists(settings.GOOGLE_APPLICATION_CREDENTIALS):
-                cred = credentials.Certificate(settings.GOOGLE_APPLICATION_CREDENTIALS)
-
-            options = {}
-            if settings.FIREBASE_PROJECT_ID:
-                options["projectId"] = settings.FIREBASE_PROJECT_ID
-
-            if cred:
-                firebase_admin.initialize_app(cred, options=options)
-            else:
-                firebase_admin.initialize_app(options=options)
-
-        self._initialized = True
+        url = self._get_jwks_url()
+        if self._jwks_client is None or self._jwks_url != url:
+            self._jwks_client = PyJWKClient(url, cache_keys=True, lifespan=3600)
+            self._jwks_url = url
+        return self._jwks_client.get_signing_key_from_jwt(id_token).key
 
     async def verify_token(self, id_token: str, require_fresh: bool = False) -> VerifiedClaims:
-        self._ensure_initialized()
-        from firebase_admin import auth as fb_auth
-
-        decoded_claims = None
-        has_service_account = bool(
-            settings.FIREBASE_SERVICE_ACCOUNT_JSON_B64 or
-            settings.GOOGLE_APPLICATION_CREDENTIALS or
-            settings.FIREBASE_AUTH_EMULATOR_HOST
+        import jwt
+        from jwt import (
+            PyJWKClientConnectionError,
+            PyJWKClientError,
+            ExpiredSignatureError,
+            InvalidTokenError,
         )
 
-        # 1. Attempt admin verification with check_revoked=True if service account or emulator available
-        if has_service_account:
-            try:
-                decoded_claims = fb_auth.verify_id_token(id_token, check_revoked=True)
-            except fb_auth.RevokedIdTokenError:
-                raise InvalidGoogleTokenError("Google authentication token has been revoked")
-            except fb_auth.ExpiredIdTokenError:
-                raise InvalidGoogleTokenError("Google authentication token has expired")
-            except Exception as e:
-                err_str = str(e).lower()
-                if any(x in err_str for x in ["certificate", "connection", "timeout", "network", "failed to fetch"]):
-                    raise AuthProviderUnavailableError("Google authentication service is unreachable. Please try again.")
-                logger.warning(f"Admin revocation check failed ({type(e).__name__}), falling back to public cert verification")
+        if not id_token or not isinstance(id_token, str):
+            raise InvalidGoogleTokenError("Google authentication token is missing")
 
-        # 2. Public cert fallback or standard verification
-        if decoded_claims is None:
+        emulator_host = settings.FIREBASE_AUTH_EMULATOR_HOST
+        if emulator_host:
+            if settings.APP_ENV == "production":
+                raise AuthProviderUnavailableError()
+            # Emulator tokens are unsigned; trust the local emulator only outside production.
+            claims = self._decode_unverified(id_token)
+        else:
+            project_id = settings.FIREBASE_PROJECT_ID
+            if not project_id:
+                raise AuthProviderUnavailableError("Google authentication is not configured")
+
             try:
-                decoded_claims = fb_auth.verify_id_token(id_token, check_revoked=False)
-            except fb_auth.RevokedIdTokenError:
-                raise InvalidGoogleTokenError("Google authentication token has been revoked")
-            except fb_auth.ExpiredIdTokenError:
-                raise InvalidGoogleTokenError("Google authentication token has expired")
-            except Exception as e:
-                err_str = str(e).lower()
-                if any(x in err_str for x in ["certificate", "connection", "timeout", "network", "failed to fetch"]):
-                    raise AuthProviderUnavailableError("Google authentication service is unreachable. Please try again.")
-                logger.warning(f"Firebase token verification failed: {type(e).__name__}")
+                signing_key = await asyncio.to_thread(self._get_signing_key, id_token)
+            except PyJWKClientConnectionError:
+                raise AuthProviderUnavailableError("Google authentication service is unreachable. Please try again.")
+            except PyJWKClientError:
                 raise InvalidGoogleTokenError("Failed to verify Google authentication token")
 
+            try:
+                claims = jwt.decode(
+                    id_token,
+                    signing_key,
+                    algorithms=["RS256"],
+                    audience=project_id,
+                    issuer=f"https://securetoken.google.com/{project_id}",
+                    options={"require": ["exp", "iat", "aud", "iss", "sub"]},
+                )
+            except ExpiredSignatureError:
+                raise InvalidGoogleTokenError("Google authentication token has expired")
+            except InvalidTokenError:
+                raise InvalidGoogleTokenError("Failed to verify Google authentication token")
+
+        now = int(time.time())
+        if not claims.get("sub"):
+            raise InvalidGoogleTokenError("Subject UID missing from token")
+        issued_at = claims.get("iat")
+        if issued_at is not None and int(issued_at) > now + 60:
+            raise InvalidGoogleTokenError("Token issued in the future")
+        if claims.get("auth_time") is not None and int(claims["auth_time"]) > now + 60:
+            raise InvalidGoogleTokenError("Invalid authentication time")
+
         return validate_claims_common(
-            decoded_claims,
+            claims,
             require_fresh=require_fresh,
             expected_audience=settings.FIREBASE_PROJECT_ID or None
         )
+
+    @staticmethod
+    def _decode_unverified(id_token: str) -> Dict[str, Any]:
+        import jwt
+        from jwt import InvalidTokenError
+
+        try:
+            return jwt.decode(
+                id_token,
+                options={"verify_signature": False},
+                algorithms=["none", "RS256"],
+            )
+        except InvalidTokenError:
+            raise InvalidGoogleTokenError("Failed to verify Google authentication token")
 
 class FakeIdentityVerifier(IdentityVerifier):
     """
@@ -291,10 +294,10 @@ def get_identity_verifier() -> IdentityVerifier:
     if _verifier_instance is None:
         if settings.APP_ENV == "testing":
             _verifier_instance = FakeIdentityVerifier()
-        elif settings.FIREBASE_PROJECT_ID:
+        elif is_google_auth_available():
             _verifier_instance = FirebaseIdentityVerifier()
         else:
-            _verifier_instance = FakeIdentityVerifier()
+            raise AuthProviderUnavailableError("Google authentication is not configured")
     return _verifier_instance
 
 def set_identity_verifier(verifier: IdentityVerifier):

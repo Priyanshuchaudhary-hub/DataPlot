@@ -63,21 +63,15 @@ def detect_anomalies(
 
     else:
         # Multivariate Isolation Forest
-        from sklearn.ensemble import IsolationForest
-        from sklearn.preprocessing import StandardScaler
-
-        scaler = StandardScaler()
-        scaled_data = scaler.fit_transform(numeric_df)
+        from app.ml.isolation_forest import IsolationForest
 
         iso = IsolationForest(
             contamination=contamination,
             random_state=42, # Fixed seed for deterministic repeatability
             n_estimators=100
         )
-        preds = iso.fit_predict(scaled_data) # -1 is anomaly, 1 is normal
-        decision_scores = -iso.score_samples(scaled_data)
+        flagged_mask, decision_scores = iso.fit_predict(numeric_df.to_numpy())
 
-        flagged_mask = preds == -1
         flagged_indices = numeric_df.index[flagged_mask].tolist()
         scores = decision_scores[flagged_mask].tolist()
         threshold_used = {
