@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/hooks/useAuth";
-import { apiRequest } from "@/services/api";
+import { apiRequest, API_BASE_URL } from "@/services/api";
 import { Dataset, Report, QueryHistoryItem } from "@/types";
 import { formatDate } from "@/lib/utils";
 import { FileText, Download, Play, CheckCircle2, History } from "lucide-react";
@@ -193,7 +193,7 @@ export default function ReportsPage() {
                     </div>
 
                     <a
-                      href={`http://localhost:8000/api/v1/reports/${r.id}/download`}
+                      href={`${API_BASE_URL}/reports/${r.id}/download`}
                       target="_blank"
                       rel="noreferrer"
                     >
