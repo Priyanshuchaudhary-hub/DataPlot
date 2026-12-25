@@ -40,8 +40,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       // Ensure CSRF cookie is initialized
       await apiRequest("/auth/csrf").catch(() => {});
-      const me = await apiRequest<{ user: User; active_workspace_id: string; role: string }>("/auth/me");
-      setUser(me.user);
+      const me = await apiRequest<{ user: User; active_workspace_id: string; role: string; avatar_url?: string | null; email_verified?: boolean; providers?: string[] }>("/auth/me");
+      setUser({
+        ...me.user,
+        avatar_url: me.avatar_url ?? me.user.avatar_url,
+        email_verified: me.email_verified ?? me.user.email_verified,
+        providers: me.providers ?? me.user.providers ?? ["password"]
+      });
       setRole(me.role);
       
       const savedWs = typeof window !== "undefined" ? localStorage.getItem("datapilot_active_workspace") : null;

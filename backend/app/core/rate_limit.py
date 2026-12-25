@@ -12,7 +12,11 @@ class RateLimitExceeded(AppError):
 
 def rate_limit(key_prefix: str, max_requests: int = 60, window_seconds: int = 60):
     async def _rate_limit_dep(request: Request):
-        client_ip = request.client.host if request.client else "unknown"
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            client_ip = forwarded.split(",")[0].strip()
+        else:
+            client_ip = request.client.host if request.client else "unknown"
         now = time.time()
         bucket_key = f"{key_prefix}:{client_ip}"
 

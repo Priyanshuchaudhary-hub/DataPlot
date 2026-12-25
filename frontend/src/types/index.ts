@@ -3,6 +3,9 @@ export interface User {
   name: string;
   email: string;
   is_active: boolean;
+  email_verified?: boolean;
+  avatar_url?: string | null;
+  providers?: string[];
   created_at: string;
 }
 

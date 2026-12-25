@@ -49,9 +49,17 @@ class User(Base):
     id = Column(GUID(), primary_key=True, default=gen_uuid)
     name = Column(String(255), nullable=False)
     email = Column(String(255), unique=True, nullable=False, index=True)
-    password_hash = Column(String(255), nullable=False)
+    password_hash = Column(String(255), nullable=True)
+    firebase_uid = Column(String(128), unique=True, nullable=True, index=True)
+    email_verified = Column(Boolean, default=False, nullable=False)
+    avatar_url = Column(Text, nullable=True)
+    last_login_at = Column(DateTime(timezone=True), nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("password_hash IS NOT NULL OR firebase_uid IS NOT NULL", name="chk_user_auth_method"),
+    )
 
 class RefreshToken(Base):
     __tablename__ = "refresh_tokens"

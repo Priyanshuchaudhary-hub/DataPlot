@@ -8,7 +8,9 @@ from app.core.config import settings
 from app.core.logging import setup_logging, logger
 from app.core.errors import AppError
 from app.core.database import async_engine, Base
+from app.core.identity import validate_firebase_config
 from app.api.v1.auth import router as auth_router
+from app.api.v1.auth_google import router as auth_google_router
 from app.api.v1.workspaces import router as workspaces_router
 from app.api.v1.datasets import router as datasets_router
 from app.api.v1.analytics import router as analytics_router
@@ -24,6 +26,9 @@ setup_logging()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Initializing DataPilot AI Backend...")
+    # Eagerly validate Firebase settings at startup
+    if settings.GOOGLE_AUTH_ENABLED:
+        validate_firebase_config()
     async with async_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     logger.info("Database schema initialized.")
@@ -112,6 +117,7 @@ async def generic_error_handler(request: Request, exc: Exception):
 # Routers
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(auth_google_router, prefix="/api/v1")
 app.include_router(workspaces_router, prefix="/api/v1")
 app.include_router(datasets_router, prefix="/api/v1")
 app.include_router(analytics_router, prefix="/api/v1")

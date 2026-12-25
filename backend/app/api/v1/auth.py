@@ -12,9 +12,11 @@ from app.core.deps import get_current_user
 from app.core.errors import AppError, UnauthorizedError, ValidationError
 from app.core.rate_limit import rate_limit
 from app.models.models import User, RefreshToken, Workspace, WorkspaceMember, AuditLog
+from app.core.identity import is_google_auth_available
 from app.schemas.common import ApiResponse
 from app.schemas.auth import (
-    UserRegisterRequest, UserLoginRequest, UserResponse, MeResponse, CSRFResponse
+    UserRegisterRequest, UserLoginRequest, UserResponse, MeResponse, CSRFResponse,
+    AuthProvidersResponse
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -72,6 +74,17 @@ async def get_csrf_token(response: Response):
     )
     return ApiResponse(data=CSRFResponse(csrf_token=token))
 
+@router.get("/providers", response_model=ApiResponse[AuthProvidersResponse])
+async def get_auth_providers():
+    google_available = is_google_auth_available()
+    return ApiResponse(
+        data=AuthProvidersResponse(
+            password=True,
+            google=google_available,
+            firebase_project_id=settings.FIREBASE_PROJECT_ID or None
+        )
+    )
+
 @router.post("/register", response_model=ApiResponse[MeResponse], status_code=status.HTTP_201_CREATED)
 async def register(
     req: UserRegisterRequest,
@@ -89,6 +102,7 @@ async def register(
         name=req.name.strip(),
         email=req.email.lower().strip(),
         password_hash=hash_password(req.password),
+        email_verified=False,
         is_active=True
     )
     db.add(new_user)
@@ -140,7 +154,10 @@ async def register(
         data=MeResponse(
             user=UserResponse.model_validate(new_user),
             active_workspace_id=workspace.id,
-            role="owner"
+            role="owner",
+            avatar_url=new_user.avatar_url,
+            email_verified=new_user.email_verified,
+            providers=["password"]
         )
     )
 
@@ -153,7 +170,12 @@ async def login(
 ):
     stmt = select(User).where(User.email == req.email.lower().strip(), User.is_active == True)
     user = (await db.execute(stmt)).scalar_one_or_none()
-    if not user or not verify_password(req.password, user.password_hash):
+    # Timing-safe password check to prevent timing leaks for Google-only users
+    DUMMY_BCRYPT_HASH = "$2b$12$K1dDfvY5uQWnfgjK8i6wvevW65qf9nJk0L1X0g1q6q7k1z0j1q2y6"
+    if not user or not user.password_hash:
+        verify_password(req.password, DUMMY_BCRYPT_HASH)
+        raise UnauthorizedError("Invalid email or password")
+    if not verify_password(req.password, user.password_hash):
         raise UnauthorizedError("Invalid email or password")
 
     # Resolve primary workspace
@@ -190,11 +212,20 @@ async def login(
     csrf_token = generate_csrf_token()
     set_auth_cookies(response, access_token, raw_refresh, csrf_token)
 
+    providers = []
+    if user.password_hash:
+        providers.append("password")
+    if user.firebase_uid:
+        providers.append("google")
+
     return ApiResponse(
         data=MeResponse(
             user=UserResponse.model_validate(user),
             active_workspace_id=workspace_id,
-            role=role
+            role=role,
+            avatar_url=user.avatar_url,
+            email_verified=user.email_verified,
+            providers=providers
         )
     )
 
@@ -258,11 +289,20 @@ async def refresh_tokens(
     csrf_token = generate_csrf_token()
     set_auth_cookies(response, access_token, new_raw_refresh, csrf_token)
 
+    providers = []
+    if user.password_hash:
+        providers.append("password")
+    if user.firebase_uid:
+        providers.append("google")
+
     return ApiResponse(
         data=MeResponse(
             user=UserResponse.model_validate(user),
             active_workspace_id=workspace_id,
-            role=role
+            role=role,
+            avatar_url=user.avatar_url,
+            email_verified=user.email_verified,
+            providers=providers
         )
     )
 
@@ -299,10 +339,19 @@ async def get_me(
     workspace_id = member.workspace_id if member else None
     role = member.role if member else "viewer"
 
+    providers = []
+    if current_user.password_hash:
+        providers.append("password")
+    if current_user.firebase_uid:
+        providers.append("google")
+
     return ApiResponse(
         data=MeResponse(
             user=UserResponse.model_validate(current_user),
             active_workspace_id=workspace_id,
-            role=role
+            role=role,
+            avatar_url=current_user.avatar_url,
+            email_verified=current_user.email_verified,
+            providers=providers
         )
     )

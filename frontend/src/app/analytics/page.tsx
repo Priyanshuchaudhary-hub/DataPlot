@@ -17,12 +17,21 @@ import {
   AlertTriangle,
   History,
   Clock,
-  ChevronDown,
-  ChevronUp,
+  CheckCircle2,
 } from "lucide-react";
+import { PrimaryButton, SecondaryButton } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 // Plotly dynamic import with no SSR
-const Plot = dynamic<any>(() => import("react-plotly.js"), { ssr: false, loading: () => <div className="h-64 flex items-center justify-center text-xs text-slate-400">Loading interactive visualization...</div> });
+const Plot = dynamic<any>(() => import("react-plotly.js"), {
+  ssr: false,
+  loading: () => (
+    <div className="h-64 flex items-center justify-center text-xs text-[#77718A]">
+      Loading interactive visualization...
+    </div>
+  ),
+});
 
 export default function AnalyticsPage() {
   const { activeWorkspaceId } = useAuth();
@@ -62,8 +71,12 @@ export default function AnalyticsPage() {
     const loadDatasetData = async () => {
       try {
         const [sugg, hist] = await Promise.all([
-          apiRequest<{ suggestions: string[] }>(`/analytics/suggestions?dataset_id=${selectedDatasetId}`).catch(() => ({ suggestions: [] })),
-          apiRequest<QueryHistoryItem[]>(`/analytics/history?dataset_id=${selectedDatasetId}`).catch(() => []),
+          apiRequest<{ suggestions: string[] }>(
+            `/analytics/suggestions?dataset_id=${selectedDatasetId}`
+          ).catch(() => ({ suggestions: [] })),
+          apiRequest<QueryHistoryItem[]>(
+            `/analytics/history?dataset_id=${selectedDatasetId}`
+          ).catch(() => []),
         ]);
         setSuggestions(sugg.suggestions || []);
         setHistory(hist || []);
@@ -97,7 +110,9 @@ export default function AnalyticsPage() {
       }
       setQuestion("");
       // Refresh history
-      const hist = await apiRequest<QueryHistoryItem[]>(`/analytics/history?dataset_id=${selectedDatasetId}`).catch(() => []);
+      const hist = await apiRequest<QueryHistoryItem[]>(
+        `/analytics/history?dataset_id=${selectedDatasetId}`
+      ).catch(() => []);
       setHistory(hist || []);
     } catch (err: any) {
       alert(err.message || "Query failed");
@@ -115,7 +130,11 @@ export default function AnalyticsPage() {
           dataset_id: selectedDatasetId,
           title: saveTitle || queryResult.chart_spec.title || "Analytics Chart",
           chart_type: queryResult.chart_spec.type,
-          config_json: queryResult.chart_spec,
+          config_json: {
+            ...queryResult.chart_spec,
+            rows: queryResult.rows,
+            columns: queryResult.columns,
+          },
           source_sql: queryResult.sql,
         }),
       });
@@ -141,7 +160,9 @@ export default function AnalyticsPage() {
           labels: xVals,
           values: yVals,
           type: "pie",
-          marker: { colors: ["#10b981", "#3b82f6", "#8b5cf6", "#f59e0b", "#ec4899", "#6366f1"] },
+          marker: {
+            colors: ["#A58AF8", "#B199FA", "#8B6CE8", "#D3C2FD", "#7552D8", "#5E37BF"],
+          },
         },
       ];
     }
@@ -152,34 +173,34 @@ export default function AnalyticsPage() {
         y: yVals,
         type: plotType,
         mode: spec.type === "line" ? "lines+markers" : undefined,
-        marker: { color: "#10b981" },
-        line: { color: "#10b981", width: 2 },
+        marker: { color: "#A58AF8" },
+        line: { color: "#8B6CE8", width: 2.5 },
       },
     ];
   };
 
   return (
     <AppShell>
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        {/* Main Chat & Analytics Area */}
-        <div className="lg:col-span-3 space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+        {/* Main Analytics Area */}
+        <div className="lg:col-span-3 space-y-8">
           {/* Header & Dataset Picker */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-white p-7 sm:p-8 rounded-3xl border border-[#E9E2FF] shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-5">
             <div>
-              <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-                <Sparkles className="h-6 w-6 text-emerald-600" /> AI Business Analyst
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1E1B2E] flex items-center gap-2.5 tracking-tight">
+                <Sparkles className="h-6 w-6 text-[#8B6CE8]" /> AI Conversational Analytics
               </h1>
-              <p className="text-xs text-slate-500 mt-1">
-                Ask questions in English. DataPilot translates to hardened DuckDB SQL with 100% AST safety validation.
+              <p className="text-xs sm:text-sm text-[#77718A] mt-1.5 max-w-xl">
+                Ask questions in plain English. Translated to hardened DuckDB SQL with 100% AST allowlist validation.
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
-              <label className="text-xs font-semibold text-slate-600 uppercase">Dataset:</label>
+            <div className="flex items-center gap-2 bg-[#F8F6FF] px-3.5 py-2 rounded-2xl border border-[#E9E2FF]">
+              <label className="text-xs font-bold text-[#77718A] uppercase">Dataset:</label>
               <select
                 value={selectedDatasetId}
                 onChange={(e) => setSelectedDatasetId(e.target.value)}
-                className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-emerald-500"
+                className="bg-transparent text-xs font-semibold text-[#1E1B2E] focus:outline-none"
               >
                 {datasets.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -190,41 +211,44 @@ export default function AnalyticsPage() {
             </div>
           </div>
 
-          {/* Question Input */}
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          {/* Question Input Box */}
+          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-[#E9E2FF] shadow-card">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 handleAsk();
               }}
-              className="flex gap-2"
+              className="flex flex-col sm:flex-row gap-3"
             >
               <input
                 type="text"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Ask any question about your data (e.g. 'Show total sales by product category')"
-                className="flex-1 px-4 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                placeholder="Ask any business question (e.g. 'Show total revenue by category in descending order')"
+                className="flex-1 px-4 py-3 bg-[#F8F6FF] border border-[#E9E2FF] rounded-2xl text-sm text-[#1E1B2E] placeholder:text-[#77718A]/60 focus:outline-none focus:border-[#A58AF8] focus:ring-2 focus:ring-[#A58AF8]/20 transition-all shadow-subtle"
               />
-              <button
+              <PrimaryButton
                 type="submit"
-                disabled={loading || !question.trim() || !selectedDatasetId}
-                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm rounded-lg transition shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+                loading={loading}
+                disabled={!question.trim() || !selectedDatasetId}
+                icon={<Send className="h-4 w-4" />}
+                className="px-6 py-3 h-12 text-sm font-bold shrink-0"
               >
-                <Send className="h-4 w-4" />
-                {loading ? "Analyzing..." : "Ask"}
-              </button>
+                Ask AI
+              </PrimaryButton>
             </form>
 
             {/* Smart Suggestions */}
             {suggestions.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1.5 items-center">
-                <span className="text-[11px] font-semibold text-slate-400 uppercase mr-1">Suggested:</span>
+              <div className="mt-4 pt-4 border-t border-[#E9E2FF]/60 flex flex-wrap gap-2 items-center">
+                <span className="text-[11px] font-bold text-[#77718A] uppercase mr-1">
+                  Suggested:
+                </span>
                 {suggestions.map((s, idx) => (
                   <button
                     key={idx}
                     onClick={() => handleAsk(s)}
-                    className="text-xs px-2.5 py-1 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 rounded-full text-slate-600 border border-slate-200 transition"
+                    className="text-xs px-3 py-1.5 bg-[#F8F6FF] hover:bg-[#F3EEFF] text-[#1E1B2E] hover:text-[#8B6CE8] rounded-full border border-[#E9E2FF] transition-all hover:border-[#A58AF8] shadow-xs"
                   >
                     {s}
                   </button>
@@ -235,40 +259,50 @@ export default function AnalyticsPage() {
 
           {/* Query Results Display */}
           {queryResult && (
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-3xl border border-[#E9E2FF] shadow-card overflow-hidden animate-in fade-in zoom-in-95 duration-200">
               {/* Question Header & Timing */}
-              <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/50">
+              <div className="p-6 border-b border-[#E9E2FF] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#F8F6FF]">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">{queryResult.question || "Analytical Query"}</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Executed in <b>{queryResult.execution_ms}ms</b> • {queryResult.row_count.toLocaleString()} rows returned
-                    {queryResult.truncated && " • Truncated to 1,000 max rows"}
+                  <h3 className="text-base font-bold text-[#1E1B2E]">
+                    {queryResult.question || "Analytical Query"}
+                  </h3>
+                  <p className="text-xs text-[#77718A] mt-1 flex items-center gap-2">
+                    <span>
+                      Executed in <b className="text-[#8B6CE8]">{queryResult.execution_ms}ms</b>
+                    </span>
+                    <span>•</span>
+                    <span>{queryResult.row_count.toLocaleString()} rows returned</span>
+                    {queryResult.truncated && <span>• (Truncated to 1,000 max rows)</span>}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
+                <div className="flex items-center gap-2.5">
+                  <SecondaryButton
+                    size="sm"
+                    icon={<Code2 className="h-3.5 w-3.5" />}
                     onClick={() => setShowSql(!showSql)}
-                    className="px-2.5 py-1 bg-white border border-slate-200 rounded text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1"
                   >
-                    <Code2 className="h-3.5 w-3.5" />
                     {showSql ? "Hide SQL" : "Show SQL"}
-                  </button>
+                  </SecondaryButton>
 
                   {queryResult.chart_spec && (
-                    <div className="flex bg-slate-200 p-0.5 rounded text-xs">
+                    <div className="flex bg-[#F3EEFF] p-1 rounded-xl border border-[#E9E2FF] text-xs">
                       <button
                         onClick={() => setActiveView("chart")}
-                        className={`px-2 py-0.5 rounded font-medium transition ${
-                          activeView === "chart" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"
+                        className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+                          activeView === "chart"
+                            ? "bg-white text-[#8B6CE8] shadow-xs"
+                            : "text-[#77718A] hover:text-[#1E1B2E]"
                         }`}
                       >
                         <BarChart3 className="h-3.5 w-3.5" />
                       </button>
                       <button
                         onClick={() => setActiveView("table")}
-                        className={`px-2 py-0.5 rounded font-medium transition ${
-                          activeView === "table" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"
+                        className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+                          activeView === "table"
+                            ? "bg-white text-[#8B6CE8] shadow-xs"
+                            : "text-[#77718A] hover:text-[#1E1B2E]"
                         }`}
                       >
                         <TableIcon className="h-3.5 w-3.5" />
@@ -278,40 +312,50 @@ export default function AnalyticsPage() {
                 </div>
               </div>
 
-              {/* Status alerts */}
+              {/* Status Alert */}
               {queryResult.status !== "success" && (
-                <div className="p-4 bg-amber-50 border-b border-amber-200 text-xs text-amber-900 flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-                  <span>{queryResult.explanation || queryResult.warnings[0] || "Query could not be executed directly."}</span>
+                <div className="p-4 bg-[#E9A23B]/10 border-b border-[#E9A23B]/20 text-xs font-medium text-[#E9A23B] flex items-center gap-2.5">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>
+                    {queryResult.explanation ||
+                      queryResult.warnings[0] ||
+                      "Query could not be executed directly."}
+                  </span>
                 </div>
               )}
 
               {/* SQL Block */}
               {showSql && queryResult.sql && (
-                <div className="p-4 bg-slate-950 text-emerald-400 font-mono text-xs overflow-x-auto border-b border-slate-800">
+                <div className="p-5 bg-[#1E1B2E] text-[#B199FA] font-mono text-xs overflow-x-auto border-b border-[#E9E2FF]">
                   <pre>{queryResult.sql}</pre>
                 </div>
               )}
 
               {/* Business Insight Narrative */}
               {queryResult.explanation && queryResult.status === "success" && (
-                <div className="p-4 bg-emerald-50/70 border-b border-emerald-100 text-xs text-emerald-950 font-medium">
-                  💡 <b>Insight:</b> {queryResult.explanation}
+                <div className="p-5 bg-[#F3EEFF] border-b border-[#E9E2FF] text-xs text-[#1E1B2E] font-medium leading-relaxed flex items-start gap-2.5">
+                  <span className="text-base leading-none">💡</span>
+                  <div>
+                    <span className="font-bold text-[#8B6CE8]">Executive Summary: </span>
+                    {queryResult.explanation}
+                  </div>
                 </div>
               )}
 
               {/* Chart View */}
               {activeView === "chart" && queryResult.chart_spec && (
-                <div className="p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <h4 className="text-sm font-bold text-slate-800">{queryResult.chart_spec.title}</h4>
-                    <button
+                <div className="p-7">
+                  <div className="flex items-center justify-between mb-5">
+                    <h4 className="text-sm font-bold text-[#1E1B2E]">
+                      {queryResult.chart_spec.title}
+                    </h4>
+                    <SecondaryButton
+                      size="sm"
+                      icon={<BookmarkPlus className="h-3.5 w-3.5" />}
                       onClick={handleSaveChart}
-                      className="px-3 py-1 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 text-xs font-semibold rounded transition flex items-center gap-1"
                     >
-                      <BookmarkPlus className="h-3.5 w-3.5" />
                       {saveSuccess ? "Saved to Dashboard!" : "Save Chart"}
-                    </button>
+                    </SecondaryButton>
                   </div>
                   <div className="w-full h-80">
                     <Plot
@@ -321,8 +365,9 @@ export default function AnalyticsPage() {
                         margin: { l: 50, r: 20, t: 30, b: 50 },
                         paper_bgcolor: "transparent",
                         plot_bgcolor: "transparent",
-                        xaxis: { gridcolor: "#f1f5f9" },
-                        yaxis: { gridcolor: "#f1f5f9" },
+                        font: { family: "inherit", color: "#77718A" },
+                        xaxis: { gridcolor: "#F3EEFF", zerolinecolor: "#E9E2FF" },
+                        yaxis: { gridcolor: "#F3EEFF", zerolinecolor: "#E9E2FF" },
                       }}
                       useResizeHandler
                       className="w-full h-full"
@@ -335,20 +380,20 @@ export default function AnalyticsPage() {
               {activeView === "table" && (
                 <div className="overflow-x-auto max-h-96">
                   <table className="w-full text-left text-xs border-collapse">
-                    <thead className="bg-slate-50 sticky top-0 border-b border-slate-200 text-slate-600 font-semibold uppercase">
+                    <thead className="bg-[#F8F6FF] sticky top-0 border-b border-[#E9E2FF] text-[#77718A] font-semibold uppercase">
                       <tr>
                         {queryResult.columns.map((c) => (
-                          <th key={c} className="px-4 py-2.5 whitespace-nowrap">
+                          <th key={c} className="px-5 py-3 whitespace-nowrap">
                             {c}
                           </th>
                         ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 font-mono">
+                    <tbody className="divide-y divide-[#E9E2FF]/60 font-mono">
                       {queryResult.rows.slice(0, 100).map((row, i) => (
-                        <tr key={i} className="hover:bg-slate-50/60">
+                        <tr key={i} className="hover:bg-[#F8F6FF]/60 transition-colors">
                           {queryResult.columns.map((c) => (
-                            <td key={c} className="px-4 py-2 whitespace-nowrap text-slate-800">
+                            <td key={c} className="px-5 py-2.5 whitespace-nowrap text-[#1E1B2E]">
                               {String(row[c] ?? "")}
                             </td>
                           ))}
@@ -363,27 +408,29 @@ export default function AnalyticsPage() {
         </div>
 
         {/* Query History Sidebar */}
-        <div className="space-y-4">
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-            <h3 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
-              <History className="h-4 w-4 text-slate-500" /> Recent Questions
+        <div className="space-y-6">
+          <div className="bg-white p-6 rounded-3xl border border-[#E9E2FF] shadow-card">
+            <h3 className="text-sm font-bold text-[#1E1B2E] mb-4 flex items-center gap-2">
+              <History className="h-4 w-4 text-[#8B6CE8]" /> Recent Questions
             </h3>
 
             {history.length === 0 ? (
-              <p className="text-xs text-slate-400 py-4 text-center">No questions asked yet.</p>
+              <p className="text-xs text-[#77718A] py-8 text-center">
+                No questions asked yet in this workspace.
+              </p>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {history.map((h) => (
                   <button
                     key={h.id}
                     onClick={() => handleAsk(h.question)}
-                    className="w-full text-left p-2.5 rounded-lg border border-slate-100 hover:border-emerald-300 hover:bg-emerald-50/20 transition group"
+                    className="w-full text-left p-3 rounded-2xl border border-[#E9E2FF] hover:border-[#A58AF8] hover:bg-[#F8F6FF] transition-all group"
                   >
-                    <p className="text-xs font-medium text-slate-800 group-hover:text-emerald-700 line-clamp-2">
+                    <p className="text-xs font-semibold text-[#1E1B2E] group-hover:text-[#8B6CE8] line-clamp-2 transition-colors">
                       {h.question}
                     </p>
-                    <div className="flex items-center justify-between text-[10px] text-slate-400 mt-1">
-                      <span className="capitalize">{h.status}</span>
+                    <div className="flex items-center justify-between text-[10px] text-[#77718A] mt-2">
+                      <span className="capitalize font-mono">{h.status}</span>
                       <span>{h.execution_ms ? `${h.execution_ms}ms` : ""}</span>
                     </div>
                   </button>

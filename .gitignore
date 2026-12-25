@@ -1,7 +1,12 @@
-# Environment variables
+# Environment variables & secrets
 .env
 .env.local
 .env.*.local
+.firebase/
+*.b64
+*firebase*.json
+*service-account*.json
+*.key
 
 # Python
 __pycache__/

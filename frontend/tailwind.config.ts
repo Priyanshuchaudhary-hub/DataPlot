@@ -17,38 +17,72 @@ const config: Config = {
     },
     extend: {
       colors: {
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
+        border: "#E9E2FF",
+        input: "#E9E2FF",
+        ring: "#A58AF8",
+        background: "#FFFFFF",
+        foreground: "#1E1B2E",
+        brand: {
+          DEFAULT: "#A58AF8",      // PRIMARY PURPLE: #A58AF8
+          primary: "#A58AF8",
+          secondary: "#8B6CE8",    // SECONDARY PURPLE: #8B6CE8
+          light: "#B199FA",        // LIGHT PURPLE HIGHLIGHT: #B199FA
+          highlight: "#B199FA",
+          dark: "#8B6CE8",
+          shadow: "#8B6CE8",
+          activeBg: "#F3EEFF",
+          50: "#FAF8FF",
+          100: "#F3EEFF",
+          200: "#E9E2FF",          // BORDER: #E9E2FF
+          300: "#D3C2FD",
+          400: "#B199FA",
+          500: "#A58AF8",
+          600: "#8B6CE8",
+          700: "#7552D8",
+          800: "#5E37BF",
+          900: "#1E1B2E",          // PRIMARY TEXT: #1E1B2E
+        },
+        surface: {
+          DEFAULT: "#FFFFFF",      // BACKGROUND: #FFFFFF
+          secondary: "#F8F6FF",    // SECONDARY BACKGROUND: #F8F6FF
+          border: "#E9E2FF",
+        },
+        ink: {
+          primary: "#1E1B2E",      // PRIMARY TEXT: #1E1B2E
+          secondary: "#77718A",    // SECONDARY TEXT: #77718A
+        },
+        state: {
+          success: "#16A36A",      // SUCCESS: #16A36A
+          warning: "#E9A23B",      // WARNING: #E9A23B
+          error: "#E05252",        // ERROR: #E05252
+        },
         primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
+          DEFAULT: "#A58AF8",
+          foreground: "#FFFFFF",
         },
         secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
+          DEFAULT: "#F8F6FF",
+          foreground: "#1E1B2E",
         },
         destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
+          DEFAULT: "#E05252",
+          foreground: "#FFFFFF",
         },
         muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
+          DEFAULT: "#F8F6FF",
+          foreground: "#77718A",
         },
         accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
+          DEFAULT: "#F3EEFF",
+          foreground: "#8B6CE8",
         },
         popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
+          DEFAULT: "#FFFFFF",
+          foreground: "#1E1B2E",
         },
         card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
+          DEFAULT: "#FFFFFF",
+          foreground: "#1E1B2E",
         },
       },
       borderRadius: {

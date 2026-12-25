@@ -52,6 +52,14 @@ class ForbiddenError(AppError):
             status_code=status.HTTP_403_FORBIDDEN
         )
 
+class AccountDisabledError(AppError):
+    def __init__(self, message: str = "Account has been disabled"):
+        super().__init__(
+            code="ACCOUNT_DISABLED",
+            message=message,
+            status_code=status.HTTP_403_FORBIDDEN
+        )
+
 class ValidationError(AppError):
     def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
         super().__init__(

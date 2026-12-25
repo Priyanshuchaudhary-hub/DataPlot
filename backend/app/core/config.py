@@ -31,6 +31,14 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "mock" # "gemini" or "mock"
     LLM_API_KEY: str = ""
     LLM_MODEL: str = "gemini-1.5-flash"
+
+    # Firebase & Google Auth
+    GOOGLE_AUTH_ENABLED: bool = True
+    FIREBASE_PROJECT_ID: str = ""
+    FIREBASE_SERVICE_ACCOUNT_JSON_B64: str = ""
+    GOOGLE_APPLICATION_CREDENTIALS: str = ""
+    GOOGLE_ALLOWED_EMAIL_DOMAINS: str = ""
+    FIREBASE_AUTH_EMULATOR_HOST: str = ""
     
     # Limits & Constraints
     MAX_UPLOAD_MB: int = 25

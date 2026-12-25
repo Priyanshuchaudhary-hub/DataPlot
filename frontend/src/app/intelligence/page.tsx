@@ -14,9 +14,21 @@ import {
   Layers,
   Info,
   ShieldAlert,
+  Sparkles,
+  CheckCircle2,
 } from "lucide-react";
+import { PrimaryButton, SecondaryButton } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
+import { Skeleton } from "@/components/ui/Skeleton";
 
-const Plot = dynamic<any>(() => import("react-plotly.js"), { ssr: false, loading: () => <div className="h-64 flex items-center justify-center text-xs text-slate-400">Loading ML visualization...</div> });
+const Plot = dynamic<any>(() => import("react-plotly.js"), {
+  ssr: false,
+  loading: () => (
+    <div className="h-64 flex items-center justify-center text-xs text-[#77718A]">
+      Loading ML visualization...
+    </div>
+  ),
+});
 
 export default function IntelligencePage() {
   const { activeWorkspaceId } = useAuth();
@@ -62,11 +74,21 @@ export default function IntelligencePage() {
 
     const loadColumns = async () => {
       try {
-        const prev = await apiRequest<{ columns: string[] }>(`/datasets/${selectedDatasetId}/preview?page=1&page_size=1`);
+        const prev = await apiRequest<{ columns: string[] }>(
+          `/datasets/${selectedDatasetId}/preview?page=1&page_size=1`
+        );
         setColumns(prev.columns || []);
         // Autodetect date and target
-        const dCandidate = prev.columns.find((c) => c.includes("date") || c.includes("time") || c.includes("day"));
-        const tCandidate = prev.columns.find((c) => c.includes("revenue") || c.includes("amount") || c.includes("sales") || c.includes("total"));
+        const dCandidate = prev.columns.find(
+          (c) => c.includes("date") || c.includes("time") || c.includes("day")
+        );
+        const tCandidate = prev.columns.find(
+          (c) =>
+            c.includes("revenue") ||
+            c.includes("amount") ||
+            c.includes("sales") ||
+            c.includes("total")
+        );
         if (dCandidate) setDateCol(dCandidate);
         if (tCandidate) setTargetCol(tCandidate);
         else if (prev.columns.length > 1) setTargetCol(prev.columns[1]);
@@ -124,24 +146,24 @@ export default function IntelligencePage() {
 
   return (
     <AppShell>
-      <div className="space-y-6">
+      <div className="space-y-8">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 bg-white p-7 sm:p-8 rounded-3xl border border-[#E9E2FF] shadow-card">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-              <TrendingUp className="h-6 w-6 text-emerald-600" /> Machine Learning Intelligence
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1E1B2E] flex items-center gap-2.5 tracking-tight">
+              <TrendingUp className="h-6 w-6 text-[#8B6CE8]" /> Statistical Machine Learning
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Rigorous statistical forecasting and multivariate anomaly detection with zero future leakage.
+            <p className="text-xs sm:text-sm text-[#77718A] mt-1.5 max-w-xl">
+              Chronological backtesting, baseline comparisons, and multivariate anomaly detection with zero future data leakage.
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-600 uppercase">Dataset:</label>
+          <div className="flex items-center gap-2 bg-[#F8F6FF] px-3.5 py-2 rounded-2xl border border-[#E9E2FF]">
+            <label className="text-xs font-bold text-[#77718A] uppercase">Dataset:</label>
             <select
               value={selectedDatasetId}
               onChange={(e) => setSelectedDatasetId(e.target.value)}
-              className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-medium"
+              className="bg-transparent text-xs font-semibold text-[#1E1B2E] focus:outline-none"
             >
               {datasets.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -153,19 +175,23 @@ export default function IntelligencePage() {
         </div>
 
         {/* Tab Switcher */}
-        <div className="border-b border-slate-200 flex gap-6 text-sm font-semibold text-slate-500">
+        <div className="border-b border-[#E9E2FF] flex gap-6 text-sm font-semibold text-[#77718A]">
           <button
             onClick={() => setActiveTab("forecast")}
-            className={`pb-3 border-b-2 transition flex items-center gap-2 ${
-              activeTab === "forecast" ? "border-emerald-600 text-emerald-600" : "border-transparent hover:text-slate-800"
+            className={`pb-3.5 border-b-2 transition-all flex items-center gap-2 ${
+              activeTab === "forecast"
+                ? "border-[#8B6CE8] text-[#8B6CE8] font-bold"
+                : "border-transparent hover:text-[#1E1B2E]"
             }`}
           >
             <TrendingUp className="h-4 w-4" /> Time Series Forecasting
           </button>
           <button
             onClick={() => setActiveTab("anomaly")}
-            className={`pb-3 border-b-2 transition flex items-center gap-2 ${
-              activeTab === "anomaly" ? "border-emerald-600 text-emerald-600" : "border-transparent hover:text-slate-800"
+            className={`pb-3.5 border-b-2 transition-all flex items-center gap-2 ${
+              activeTab === "anomaly"
+                ? "border-[#8B6CE8] text-[#8B6CE8] font-bold"
+                : "border-transparent hover:text-[#1E1B2E]"
             }`}
           >
             <AlertOctagon className="h-4 w-4" /> Anomaly Detection
@@ -174,22 +200,26 @@ export default function IntelligencePage() {
 
         {/* Forecast Tab */}
         {activeTab === "forecast" && (
-          <div className="space-y-6">
+          <div className="space-y-8">
             {/* Control Panel */}
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-              <h3 className="text-base font-bold text-slate-900 mb-4">Forecasting Configuration</h3>
+            <div className="bg-white p-7 sm:p-8 rounded-3xl border border-[#E9E2FF] shadow-card">
+              <h3 className="text-base font-bold text-[#1E1B2E] mb-4">
+                Forecasting Configuration
+              </h3>
               {forecastError && (
-                <div className="mb-4 p-3 bg-red-50 text-red-700 text-xs rounded-lg">{forecastError}</div>
+                <div className="mb-5 p-3.5 bg-[#E05252]/10 text-[#E05252] text-xs font-semibold rounded-2xl">
+                  {forecastError}
+                </div>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-[#77718A] uppercase mb-1.5">
                     Date Column
                   </label>
                   <select
                     value={dateCol}
                     onChange={(e) => setDateCol(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
+                    className="w-full px-3.5 py-2.5 bg-white border border-[#E9E2FF] rounded-xl text-xs font-medium text-[#1E1B2E] focus:outline-none focus:border-[#A58AF8]"
                   >
                     {columns.map((c) => (
                       <option key={c} value={c}>
@@ -200,13 +230,13 @@ export default function IntelligencePage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Target Column (Metric)
+                  <label className="block text-xs font-semibold text-[#77718A] uppercase mb-1.5">
+                    Target Metric
                   </label>
                   <select
                     value={targetCol}
                     onChange={(e) => setTargetCol(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
+                    className="w-full px-3.5 py-2.5 bg-white border border-[#E9E2FF] rounded-xl text-xs font-medium text-[#1E1B2E] focus:outline-none focus:border-[#A58AF8]"
                   >
                     {columns.map((c) => (
                       <option key={c} value={c}>
@@ -217,8 +247,8 @@ export default function IntelligencePage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Horizon (Periods Ahead)
+                  <label className="block text-xs font-semibold text-[#77718A] uppercase mb-1.5">
+                    Horizon (Periods)
                   </label>
                   <input
                     type="number"
@@ -226,140 +256,131 @@ export default function IntelligencePage() {
                     max={90}
                     value={horizon}
                     onChange={(e) => setHorizon(Number(e.target.value))}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
+                    className="w-full px-3.5 py-2.5 bg-white border border-[#E9E2FF] rounded-xl text-xs font-medium text-[#1E1B2E] focus:outline-none focus:border-[#A58AF8]"
                   />
                 </div>
 
                 <div className="flex items-end">
-                  <button
+                  <PrimaryButton
                     onClick={handleRunForecast}
-                    disabled={forecastLoading || !dateCol || !targetCol}
-                    className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs rounded-lg transition shadow-sm flex items-center justify-center gap-1.5 disabled:opacity-50"
+                    loading={forecastLoading}
+                    disabled={!selectedDatasetId || !dateCol || !targetCol}
+                    icon={<Play className="h-4 w-4" />}
+                    className="w-full py-2.5 h-10 text-xs font-bold"
                   >
-                    <Play className="h-3.5 w-3.5" />
-                    {forecastLoading ? "Fitting models..." : "Run Forecast"}
-                  </button>
+                    Run Forecast
+                  </PrimaryButton>
                 </div>
               </div>
             </div>
 
-            {/* Forecast Chart & Metrics */}
+            {/* Forecast Visualizations */}
             {forecastResult && (
-              <div className="space-y-6">
-                <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-                  <div className="flex items-center justify-between mb-4">
-                    <div>
-                      <h4 className="text-base font-bold text-slate-900">
-                        Forecast Projection: {forecastResult.target_column}
-                      </h4>
-                      <p className="text-xs text-slate-500">
-                        Selected Best Model: <span className="font-semibold text-emerald-600">{forecastResult.best_model}</span> • Frequency: {forecastResult.frequency}
-                      </p>
-                    </div>
+              <div className="bg-white p-7 sm:p-8 rounded-3xl border border-[#E9E2FF] shadow-card space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-base font-bold text-[#1E1B2E]">
+                      Forecast Projection ({forecastResult.frequency} Frequency)
+                    </h3>
+                    <p className="text-xs text-[#77718A] mt-1">
+                      Projected with 95% Confidence Bounds • Best Model Selected:{" "}
+                      <b className="text-[#8B6CE8]">{forecastResult.best_model}</b>
+                    </p>
                   </div>
-
-                  <div className="w-full h-80">
-                    <Plot
-                      data={[
-                        // Historical actuals
-                        {
-                          x: forecastResult.history_points.map((p) => p.date),
-                          y: forecastResult.history_points.map((p) => p.actual),
-                          name: "Historical Actuals",
-                          type: "scatter",
-                          mode: "lines",
-                          line: { color: "#64748b", width: 2 },
-                        },
-                        // Forecast line
-                        {
-                          x: forecastResult.forecast_points.map((p) => p.date),
-                          y: forecastResult.forecast_points.map((p) => p.forecast),
-                          name: "Projected Forecast",
-                          type: "scatter",
-                          mode: "lines+markers",
-                          line: { color: "#10b981", width: 2 },
-                          marker: { size: 5 },
-                        },
-                        // Confidence Upper Bound
-                        {
-                          x: forecastResult.forecast_points.map((p) => p.date),
-                          y: forecastResult.forecast_points.map((p) => p.upper_bound),
-                          name: "95% Upper Bound",
-                          type: "scatter",
-                          mode: "lines",
-                          line: { width: 0 },
-                          showlegend: false,
-                        },
-                        // Confidence Lower Bound
-                        {
-                          x: forecastResult.forecast_points.map((p) => p.date),
-                          y: forecastResult.forecast_points.map((p) => p.lower_bound),
-                          name: "95% Prediction Interval",
-                          type: "scatter",
-                          mode: "lines",
-                          fill: "tonexty",
-                          fillcolor: "rgba(16, 185, 129, 0.15)",
-                          line: { width: 0 },
-                        },
-                      ]}
-                      layout={{
-                        autosize: true,
-                        margin: { l: 50, r: 20, t: 30, b: 50 },
-                        paper_bgcolor: "transparent",
-                        plot_bgcolor: "transparent",
-                        legend: { orientation: "h", y: -0.2 },
-                      }}
-                      useResizeHandler
-                      className="w-full h-full"
-                    />
-                  </div>
+                  <Badge variant="primary">
+                    Model: {forecastResult.best_model}
+                  </Badge>
                 </div>
 
-                {/* Model Backtest Evaluation Table */}
-                <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-                  <h4 className="text-sm font-bold text-slate-900 mb-3">Chronological Backtest Evaluation</h4>
+                <div className="w-full h-88">
+                  <Plot
+                    data={[
+                      {
+                        x: forecastResult.history_points.map((p: any) => p[forecastResult.date_column]),
+                        y: forecastResult.history_points.map((p: any) => p[forecastResult.target_column]),
+                        type: "scatter",
+                        mode: "lines",
+                        name: "Historical Data",
+                        line: { color: "#77718A", width: 2 },
+                      },
+                      {
+                        x: forecastResult.forecast_points.map((p) => p.date),
+                        y: forecastResult.forecast_points.map((p) => p.forecast),
+                        type: "scatter",
+                        mode: "lines+markers",
+                        name: "AI Forecast",
+                        line: { color: "#A58AF8", width: 2.5 },
+                        marker: { color: "#8B6CE8", size: 5 },
+                      },
+                      {
+                        x: forecastResult.forecast_points
+                          .map((p) => p.date)
+                          .concat(forecastResult.forecast_points.map((p) => p.date).reverse()),
+                        y: forecastResult.forecast_points
+                          .map((p) => p.upper_bound ?? p.forecast)
+                          .concat(
+                            forecastResult.forecast_points
+                              .map((p) => p.lower_bound ?? p.forecast)
+                              .reverse()
+                          ),
+                        fill: "toself",
+                        fillcolor: "rgba(165, 138, 248, 0.15)",
+                        line: { color: "transparent" },
+                        name: "95% Confidence Band",
+                        showlegend: true,
+                        type: "scatter",
+                      },
+                    ]}
+                    layout={{
+                      autosize: true,
+                      margin: { l: 50, r: 20, t: 20, b: 50 },
+                      paper_bgcolor: "transparent",
+                      plot_bgcolor: "transparent",
+                      font: { family: "inherit", color: "#77718A" },
+                      xaxis: { gridcolor: "#F3EEFF" },
+                      yaxis: { gridcolor: "#F3EEFF" },
+                    }}
+                    useResizeHandler
+                    className="w-full h-full"
+                  />
+                </div>
+
+                {/* Model Evaluation Table */}
+                <div className="pt-4 border-t border-[#E9E2FF]">
+                  <h4 className="text-xs font-bold text-[#77718A] uppercase mb-3">
+                    Model Backtesting Evaluations
+                  </h4>
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b">
+                    <thead className="bg-[#F8F6FF] text-[#77718A] font-semibold uppercase border-b border-[#E9E2FF]">
                       <tr>
-                        <th className="px-4 py-2.5">Model</th>
-                        <th className="px-4 py-2.5">RMSE</th>
-                        <th className="px-4 py-2.5">MAE</th>
-                        <th className="px-4 py-2.5">MAPE (%)</th>
-                        <th className="px-4 py-2.5">Selection</th>
+                        <th className="px-5 py-2.5">Model</th>
+                        <th className="px-5 py-2.5">MAE</th>
+                        <th className="px-5 py-2.5">RMSE</th>
+                        <th className="px-5 py-2.5">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y font-mono">
+                    <tbody className="divide-y divide-[#E9E2FF]/60 font-mono">
                       {forecastResult.model_evaluations.map((m) => (
-                        <tr key={m.model_name} className={m.is_best ? "bg-emerald-50/60 font-semibold" : ""}>
-                          <td className="px-4 py-2 text-slate-800 font-sans">{m.model_name}</td>
-                          <td className="px-4 py-2 text-slate-600">{m.rmse}</td>
-                          <td className="px-4 py-2 text-slate-600">{m.mae}</td>
-                          <td className="px-4 py-2 text-slate-600">{m.mape ?? "N/A"}%</td>
-                          <td className="px-4 py-2 font-sans">
+                        <tr
+                          key={m.model_name}
+                          className={m.is_best ? "bg-[#F3EEFF]/50 font-bold" : ""}
+                        >
+                          <td className="px-5 py-2.5 text-[#1E1B2E]">{m.model_name}</td>
+                          <td className="px-5 py-2.5 text-[#77718A]">{m.mae.toFixed(2)}</td>
+                          <td className="px-5 py-2.5 text-[#77718A]">{m.rmse.toFixed(2)}</td>
+                          <td className="px-5 py-2.5 font-sans">
                             {m.is_best ? (
-                              <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">
-                                BEST MODEL
-                              </span>
+                              <Badge variant="primary" size="sm">
+                                Best Model
+                              </Badge>
                             ) : (
-                              <span className="text-slate-400">Baseline</span>
+                              <span className="text-[#77718A]">Evaluated</span>
                             )}
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-
-                  {/* Limitations Box */}
-                  {forecastResult.limitations.length > 0 && (
-                    <div className="mt-4 p-4 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
-                      <p className="font-bold flex items-center gap-1.5">
-                        <Info className="h-4 w-4 text-amber-600" /> Model Limitations & Assumptions:
-                      </p>
-                      {forecastResult.limitations.map((lim, i) => (
-                        <p key={i}>• {lim}</p>
-                      ))}
-                    </div>
-                  )}
                 </div>
               </div>
             )}
@@ -368,86 +389,76 @@ export default function IntelligencePage() {
 
         {/* Anomaly Tab */}
         {activeTab === "anomaly" && (
-          <div className="space-y-6">
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm max-w-xl">
-              <h3 className="text-base font-bold text-slate-900 mb-4">Anomaly Detection Algorithm</h3>
-              {anomalyError && <div className="mb-4 p-3 bg-red-50 text-red-700 text-xs rounded">{anomalyError}</div>}
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Detection Method
+          <div className="space-y-8">
+            <div className="bg-white p-7 sm:p-8 rounded-3xl border border-[#E9E2FF] shadow-card">
+              <h3 className="text-base font-bold text-[#1E1B2E] mb-4">
+                Multivariate Anomaly Detection
+              </h3>
+              <div className="flex flex-col sm:flex-row gap-4 items-end">
+                <div className="flex-1 w-full">
+                  <label className="block text-xs font-semibold text-[#77718A] uppercase mb-1.5">
+                    Detection Algorithm
                   </label>
                   <select
                     value={anomalyMethod}
                     onChange={(e) => setAnomalyMethod(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
+                    className="w-full px-3.5 py-2.5 bg-white border border-[#E9E2FF] rounded-xl text-xs font-medium text-[#1E1B2E] focus:outline-none focus:border-[#A58AF8]"
                   >
-                    <option value="isolation_forest">Multivariate Isolation Forest (Unsupervised)</option>
-                    <option value="zscore">Robust Z-Score (Median / MAD)</option>
-                    <option value="iqr">Interquartile Range (Tukey's Fences)</option>
+                    <option value="isolation_forest">Isolation Forest (Multivariate Scikit-Learn)</option>
+                    <option value="iqr">Robust IQR / Median-MAD Outliers</option>
                   </select>
                 </div>
-
-                <button
+                <PrimaryButton
                   onClick={handleRunAnomaly}
-                  disabled={anomalyLoading}
-                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs rounded-lg transition shadow-sm flex items-center gap-1.5"
+                  loading={anomalyLoading}
+                  disabled={!selectedDatasetId}
+                  icon={<AlertOctagon className="h-4 w-4" />}
+                  className="py-2.5 h-10 text-xs font-bold"
                 >
-                  <Play className="h-3.5 w-3.5" />
-                  {anomalyLoading ? "Scanning dataset..." : "Detect Anomalies"}
-                </button>
+                  Detect Anomalies
+                </PrimaryButton>
               </div>
             </div>
 
-            {/* Anomaly Results */}
             {anomalyResult && (
-              <div className="space-y-6">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-                    <p className="text-xs font-semibold text-slate-500 uppercase">Flagged Records</p>
-                    <p className="text-3xl font-black text-red-600 mt-1">{anomalyResult.anomaly_count}</p>
-                    <p className="text-xs text-slate-400 mt-1">{anomalyResult.anomaly_percentage}% of total dataset</p>
+              <div className="bg-white p-7 sm:p-8 rounded-3xl border border-[#E9E2FF] shadow-card space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                  <div className="p-5 rounded-2xl bg-[#F8F6FF] border border-[#E9E2FF]">
+                    <p className="text-xs font-semibold text-[#77718A] uppercase">Total Records Scanned</p>
+                    <p className="text-2xl font-bold text-[#1E1B2E] mt-1">{anomalyResult.total_records.toLocaleString()}</p>
                   </div>
-
-                  <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-                    <p className="text-xs font-semibold text-slate-500 uppercase">Method Used</p>
-                    <p className="text-lg font-bold text-slate-800 mt-1 capitalize">{anomalyResult.method.replace("_", " ")}</p>
-                    <p className="text-xs text-slate-400 mt-1">{anomalyResult.summary}</p>
+                  <div className="p-5 rounded-2xl bg-[#F8F6FF] border border-[#E9E2FF]">
+                    <p className="text-xs font-semibold text-[#77718A] uppercase">Flagged Anomalies</p>
+                    <p className="text-2xl font-bold text-[#E05252] mt-1">{anomalyResult.anomaly_count}</p>
                   </div>
-
-                  <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-                    <p className="text-xs font-semibold text-slate-500 uppercase">Ethical Disclaimer</p>
-                    <p className="text-xs text-slate-600 mt-2 italic flex items-start gap-1.5">
-                      <ShieldAlert className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-                      {anomalyResult.disclaimer}
-                    </p>
+                  <div className="p-5 rounded-2xl bg-[#F8F6FF] border border-[#E9E2FF]">
+                    <p className="text-xs font-semibold text-[#77718A] uppercase">Contamination Ratio</p>
+                    <p className="text-2xl font-bold text-[#8B6CE8] mt-1">{anomalyResult.anomaly_percentage}%</p>
                   </div>
                 </div>
 
-                {/* Flagged Records Table */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                  <div className="p-4 border-b border-slate-200">
-                    <h4 className="text-sm font-bold text-slate-900">Highest Anomaly Score Records</h4>
-                  </div>
-                  <div className="overflow-x-auto max-h-96">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead className="bg-slate-50 sticky top-0 border-b border-slate-200 text-slate-600 font-semibold uppercase">
+                <div className="p-4 rounded-2xl bg-[#F3EEFF] border border-[#E9E2FF] text-xs text-[#1E1B2E] leading-relaxed">
+                  <b>Method Summary:</b> {anomalyResult.summary}
+                </div>
+
+                {anomalyResult.flagged_records.length > 0 && (
+                  <div className="overflow-x-auto max-h-80 border border-[#E9E2FF] rounded-2xl">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[#F8F6FF] text-[#77718A] font-semibold uppercase sticky top-0 border-b border-[#E9E2FF]">
                         <tr>
-                          <th className="px-4 py-2.5">Score</th>
-                          {columns.slice(0, 6).map((c) => (
-                            <th key={c} className="px-4 py-2.5">
-                              {c}
+                          {Object.keys(anomalyResult.flagged_records[0]).map((k) => (
+                            <th key={k} className="px-5 py-3 whitespace-nowrap">
+                              {k}
                             </th>
                           ))}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 font-mono">
-                        {anomalyResult.flagged_records.map((r, i) => (
-                          <tr key={i} className="hover:bg-red-50/30">
-                            <td className="px-4 py-2 font-bold text-red-600">{r._anomaly_score}</td>
-                            {columns.slice(0, 6).map((c) => (
-                              <td key={c} className="px-4 py-2 whitespace-nowrap text-slate-800">
-                                {String(r[c] ?? "")}
+                      <tbody className="divide-y divide-[#E9E2FF]/60 font-mono">
+                        {anomalyResult.flagged_records.slice(0, 50).map((r, i) => (
+                          <tr key={i} className="hover:bg-[#F8F6FF]/70">
+                            {Object.values(r).map((val: any, j) => (
+                              <td key={j} className="px-5 py-2 whitespace-nowrap text-[#1E1B2E]">
+                                {String(val)}
                               </td>
                             ))}
                           </tr>
@@ -455,7 +466,7 @@ export default function IntelligencePage() {
                       </tbody>
                     </table>
                   </div>
-                </div>
+                )}
               </div>
             )}
           </div>
