@@ -47,13 +47,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email_verified: me.email_verified ?? me.user.email_verified,
         providers: me.providers ?? me.user.providers ?? ["password"]
       });
-      setRole(me.role);
-      
+      const list = await fetchWorkspaces();
       const savedWs = typeof window !== "undefined" ? localStorage.getItem("datapilot_active_workspace") : null;
-      const wsId = savedWs || me.active_workspace_id;
+      const wsId =
+        [savedWs, me.active_workspace_id].find((candidate) => candidate && list.some((w) => w.id === candidate)) ??
+        list[0]?.id ??
+        me.active_workspace_id;
       setActiveWorkspaceIdState(wsId);
-      
-      await fetchWorkspaces();
+      setRole(list.find((w) => w.id === wsId)?.role ?? me.role);
+      if (typeof window !== "undefined" && wsId) {
+        localStorage.setItem("datapilot_active_workspace", wsId);
+      }
     } catch {
       setUser(null);
       setActiveWorkspaceIdState(null);

@@ -5,7 +5,10 @@ from sqlalchemy import select, func, delete
 from app.core.database import get_db
 from app.core.deps import get_current_user, require_workspace_role
 from app.core.errors import NotFoundError, ForbiddenError, ValidationError
-from app.models.models import User, Workspace, WorkspaceMember, AuditLog
+from app.models.models import (
+    User, Workspace, WorkspaceMember, AuditLog, Dataset, DatasetVersion,
+    QueryHistory, Job, Dashboard, Chart, Report, UsageEvent
+)
 from app.schemas.common import ApiResponse
 from app.schemas.workspaces import (
     WorkspaceCreateRequest, WorkspaceUpdateRequest, WorkspaceResponse,
@@ -163,14 +166,19 @@ async def delete_workspace(
     if not ws:
         raise NotFoundError("Workspace")
 
-    audit = AuditLog(
-        workspace_id=ws.id,
-        user_id=membership.user_id,
-        action="delete_workspace",
-        resource_type="workspace",
-        resource_id=ws.id
-    )
-    db.add(audit)
+    # Remove workspace-scoped rows explicitly. SQLite does not enforce FK cascades
+    # on every connection, and leftover membership rows break primary-workspace lookups.
+    dataset_ids = select(Dataset.id).where(Dataset.workspace_id == id)
+    await db.execute(delete(QueryHistory).where(QueryHistory.workspace_id == id))
+    await db.execute(delete(Job).where(Job.workspace_id == id))
+    await db.execute(delete(Report).where(Report.workspace_id == id))
+    await db.execute(delete(Chart).where(Chart.workspace_id == id))
+    await db.execute(delete(Dashboard).where(Dashboard.workspace_id == id))
+    await db.execute(delete(DatasetVersion).where(DatasetVersion.dataset_id.in_(dataset_ids)))
+    await db.execute(delete(Dataset).where(Dataset.workspace_id == id))
+    await db.execute(delete(UsageEvent).where(UsageEvent.workspace_id == id))
+    await db.execute(delete(AuditLog).where(AuditLog.workspace_id == id))
+    await db.execute(delete(WorkspaceMember).where(WorkspaceMember.workspace_id == id))
     await db.delete(ws)
     await db.commit()
 

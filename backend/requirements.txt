@@ -4,9 +4,10 @@ pydantic>=2.7.0
 pydantic-settings>=2.2.0
 email-validator>=2.1.0
 
-# Database & ORM (PostgreSQL via psycopg3)
+# Database & ORM (PostgreSQL via psycopg3, SQLite for local dev/preview)
 SQLAlchemy[asyncio]>=2.0.30
 psycopg[binary]>=3.1.19
+aiosqlite>=0.20.0
 
 # Security & Auth
 argon2-cffi>=23.1.0

@@ -1,10 +1,17 @@
 import os
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from sqlalchemy.orm import declarative_base, sessionmaker
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from app.core.config import settings
 
 Base = declarative_base()
+
+def _enable_sqlite_foreign_keys(dbapi_connection, connection_record):
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute("PRAGMA foreign_keys=ON")
+    finally:
+        cursor.close()
 
 # Handle sqlite test engine vs postgresql
 raw_db_url = settings.DATABASE_URL
@@ -30,6 +37,11 @@ elif async_db_url.startswith("sqlite:///") and "+aiosqlite" not in async_db_url:
 
 async_engine = create_async_engine(async_db_url, echo=False, pool_pre_ping=True)
 AsyncSessionLocal = async_sessionmaker(async_engine, expire_on_commit=False, class_=AsyncSession)
+
+if sync_db_url.startswith("sqlite"):
+    event.listen(sync_engine, "connect", _enable_sqlite_foreign_keys)
+if async_db_url.startswith("sqlite"):
+    event.listen(async_engine.sync_engine, "connect", _enable_sqlite_foreign_keys)
 
 async def get_db():
     async with AsyncSessionLocal() as session:
