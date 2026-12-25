@@ -1,0 +1,36 @@
+# Tests & benchmarks
+tests/
+**/__tests__/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local datasets, notebooks & databases
+*.csv
+*.xlsx
+*.xls
+*.parquet
+*.ipynb
+*.db
+*.sqlite
+*.sqlite3
+sample-data/
+data/
+storage/
+
+# Virtual environments & caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Dev / Docker / tooling files
+requirements-dev.txt
+Dockerfile
+.env
+.env.*
+alembic/
+alembic.ini
